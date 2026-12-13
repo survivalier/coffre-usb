@@ -1,0 +1,12 @@
+{
+  "name": "coffre",
+  "version": "1.0.0",
+  "description": "Lanceur Coffre USB",
+  "author": "Survivalier",
+  "main": "main.js",
+  "build": {
+    "appId": "fr.survivalier.coffre",
+    "files": ["main.js", "preload.js", "index.html", "barre.js", "oeil.js", "fenetre.js", "root.tar.gz", "icones/*.png"],
+    "linux": { "target": "dir", "executableName": "coffre" }
+  }
+}

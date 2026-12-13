@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'">
+<title>Créer une clé Coffre</title>
+<style>
+body{margin:0;padding:22px;background:#2b3036;color:#e8ebee;font:15px "Cantarell","Ubuntu",sans-serif}
+label{display:block;margin-top:14px}
+select,input[inputmode],button{box-sizing:border-box;width:100%;padding:10px;margin-top:5px;border-radius:7px;border:1px solid #7b828b;font:inherit}
+button{background:#c9ced4;color:#1d2126;cursor:pointer}
+#go{background:#f2b33d;margin-top:18px;font-weight:600}
+button:disabled{opacity:.4}
+.champ{display:block;position:relative}
+.champ input{padding-right:46px}
+.champ .oeil{position:absolute;right:4px;top:9px;width:38px;height:32px;margin:0;padding:4px;border:0;background:none;color:#555}
+.oeil svg{width:22px;height:22px}
+progress{width:100%;height:10px;margin-top:18px;accent-color:#000}
+progress.echec{accent-color:#e5484d}
+#etat{text-align:center;margin-top:8px}
+</style></head><body>
+<label>Clé USB<select id="disque"></select></label>
+<button id="maj">Actualiser la liste</button>
+<label>Code (8 à 32 chiffres)<span class="champ"><input id="c1" type="password" inputmode="numeric" maxlength="32"><button type="button" class="oeil" aria-label="Afficher le code" aria-pressed="false"></button></span></label>
+<label>Confirmer le code<span class="champ"><input id="c2" type="password" inputmode="numeric" maxlength="32"><button type="button" class="oeil" aria-label="Afficher le code" aria-pressed="false"></button></span></label>
+<label><input id="complet" type="checkbox"> Effacement complet (long)</label>
+<button id="go">Effacer et créer la clé</button>
+<progress id="avancement" max="100" value="0" hidden aria-label="Progression"></progress>
+<p id="etat" role="status"></p>
+<script src="../app/oeil.js"></script>
+<script src="../app/barre.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const occuper = (v) => ['go', 'maj'].forEach((i) => $(i).disabled = v);
+async function lister() {
+  occuper(true);
+  const l = await cle.lister();
+  $('disque').replaceChildren(...l.map((x) => { const [d, info] = x.split('\t'); return new Option(`${d}  ${info}`, d); }));
+  $('etat').textContent = l.length ? '' : 'Aucune clé USB trouvée. Branchez-en une puis actualisez.';
+  occuper(false);
+}
+$('maj').onclick = lister;
+$('go').onclick = async () => {
+  const code = $('c1').value, disque = $('disque').value;
+  if (!disque) return $('etat').textContent = 'Choisissez une clé USB.';
+  if (!/^\d{8,32}$/.test(code) || code !== $('c2').value) return $('etat').textContent = 'Les deux codes doivent être identiques, de 8 à 32 chiffres.';
+  occuper(true);
+  const p = $('avancement');
+  p.classList.remove('echec'); p.value = 0; p.hidden = false;
+  $('etat').textContent = 'En attente de l’autorisation…';
+  const fin = await cle.creer({ disque, code, complet: $('complet').checked });
+  if (!fin) p.hidden = true;                              // annulé
+  else if (!fin.startsWith('Clé prête')) p.classList.add('echec');
+  else p.value = 100;
+  $('etat').textContent = fin;
+  occuper(false);
+};
+cle.surEtape((e) => {
+  // l'effacement complet n'a pas de mesure : barre animée
+  if (e.pct === 10) $('avancement').removeAttribute('value'); else $('avancement').value = e.pct;
+  $('etat').textContent = e.pct < 100 ? `${e.texte} (${e.pct} %)` : e.texte;
+});
+document.querySelectorAll('.champ').forEach((c) => {
+  const i = c.querySelector('input');
+  brancherOeil(c.querySelector('.oeil'), (vu) => i.type = vu ? 'text' : 'password');
+});
+lister();
+</script></body></html>
